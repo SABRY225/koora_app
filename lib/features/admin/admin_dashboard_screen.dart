@@ -8,8 +8,11 @@ import '../../core/providers/app_state_provider.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/locale_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/widgets/app_logo.dart';
 import '../ads/full_screen_video_ad_screen.dart';
 import '../auth/login_screen.dart';
+import '../language/language_selection_screen.dart';
 import '../main/main_screen.dart';
 import 'add_edit_ad_screen.dart';
 
@@ -123,16 +126,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (confirm == true && mounted) {
       final success = await context.read<AdProvider>().deleteAd(ad.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              success
-                  ? (isArabic ? 'تم حذف الإعلان وملف الفيديو من السيرفر بنجاح' : 'Ad and video file deleted from server')
-                  : (isArabic ? 'فشل في حذف الإعلان' : 'Failed to delete ad'),
-            ),
-            backgroundColor: success ? AppTheme.primaryGreen : AppTheme.errorRed,
-          ),
-        );
+        if (success) {
+          AppFeedback.showSuccess(
+            context,
+            isArabic ? 'تم حذف الإعلان وملف الفيديو من السيرفر بنجاح' : 'Ad and video file deleted from server',
+          );
+        } else {
+          final err = context.read<AdProvider>().errorMessage;
+          AppFeedback.showError(
+            context,
+            err,
+            fallbackMessage: isArabic ? 'فشل في حذف الإعلان' : 'Failed to delete ad',
+          );
+        }
       }
     }
   }
@@ -159,6 +165,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         elevation: 0,
         title: Row(
           children: [
+            AppLogo.compact(size: 32, borderRadius: 6),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
@@ -203,6 +211,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.language, color: AppTheme.primaryGreen),
+            tooltip: isArabic ? 'تغيير اللغة' : 'Change Language',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const LanguageSelectionScreen(isFromSettings: true),
+                ),
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.logout, color: AppTheme.errorRed),

@@ -1,11 +1,14 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/models.dart' as md;
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/match_provider.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/services/sound_service.dart';
+import '../../core/widgets/club_badge.dart';
 import 'match_details_screen.dart';
 
 class MatchListScreen extends StatefulWidget {
@@ -45,6 +48,7 @@ class _MatchListScreenState extends State<MatchListScreen> {
   @override
   Widget build(BuildContext context) {
     final matchProvider = context.watch<MatchProvider>();
+    final locale = context.watch<LocaleProvider>();
 
     if (matchProvider.isLoading) {
       return const Scaffold(
@@ -53,43 +57,53 @@ class _MatchListScreenState extends State<MatchListScreen> {
       );
     }
 
-    // Use allMatches from the provider
+    // Filter matches
     List<md.Match> allMatches = matchProvider.allMatches;
-    
     if (_selectedFilter != 'All') {
-      String searchFilter = _selectedFilter;
+      final searchFilter = _selectedFilter.toLowerCase();
       allMatches = allMatches.where((m) {
         final compName = m.competition.toLowerCase();
-        if (searchFilter == 'Saudi Pro League') {
+        if (_selectedFilter == 'Saudi Pro League') {
           return compName.contains('saudi') || compName.contains('pro league') || compName.contains('spl');
         }
-        return compName.contains(searchFilter.toLowerCase());
+        return compName.contains(searchFilter);
       }).toList();
     }
+
+    final canPop = Navigator.canPop(context);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundBlack,
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(110.0),
+        preferredSize: const Size.fromHeight(116.0),
         child: ClipRRect(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: AppBar(
-              backgroundColor: AppTheme.backgroundBlack.withOpacity(0.8),
+              backgroundColor: AppTheme.backgroundBlack.withValues(alpha: 0.8),
               elevation: 0,
               automaticallyImplyLeading: false,
+              leading: canPop
+                  ? IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.textWhite, size: 20),
+                      onPressed: () {
+                        SoundService().playTap();
+                        Navigator.pop(context);
+                      },
+                    )
+                  : null,
               title: Text(
-                context.watch<LocaleProvider>().translate('MATCHES'),
+                locale.translate('MATCHES'),
                 style: GoogleFonts.inter(
-                  fontSize: 24,
+                  fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: AppTheme.textWhite,
                   letterSpacing: -0.5,
                 ),
               ),
               bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(50),
+                preferredSize: const Size.fromHeight(48),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
@@ -100,21 +114,23 @@ class _MatchListScreenState extends State<MatchListScreen> {
                         padding: const EdgeInsets.only(right: 8.0),
                         child: GestureDetector(
                           onTap: () {
+                            SoundService().playTap();
                             setState(() {
                               _selectedFilter = filter;
                             });
                           },
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
                               color: isSelected ? AppTheme.primaryGreen : AppTheme.surfaceCharcoal,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: isSelected ? AppTheme.primaryGreen : Colors.white10,
+                                color: isSelected ? AppTheme.primaryGreen : Colors.white12,
                               ),
                             ),
                             child: Text(
-                              context.watch<LocaleProvider>().translate(filter),
+                              locale.translate(filter),
                               style: GoogleFonts.inter(
                                 color: isSelected ? AppTheme.backgroundBlack : AppTheme.textMuted,
                                 fontWeight: FontWeight.bold,
@@ -132,86 +148,135 @@ class _MatchListScreenState extends State<MatchListScreen> {
           ),
         ),
       ),
-      body: ListView.separated(
-        padding: EdgeInsets.only(
-          top: MediaQuery.of(context).padding.top + 120,
-          bottom: 100,
-        ),
-        itemCount: allMatches.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 16),
-        itemBuilder: (context, index) {
-          final match = allMatches[index];
-          return _buildMatchCard(context, match);
-        },
+      body: RefreshIndicator(
+        color: AppTheme.primaryGreen,
+        backgroundColor: AppTheme.surfaceCharcoal,
+        onRefresh: () => context.read<MatchProvider>().fetchHomeMatches(),
+        child: allMatches.isEmpty
+            ? SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 180,
+                  bottom: 100,
+                  left: 24,
+                  right: 24,
+                ),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surfaceCharcoal,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Icon(
+                          Icons.search_off,
+                          size: 48,
+                          color: AppTheme.textMuted.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        locale.translate('No matches found'),
+                        style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textWhite,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        locale.translate('Try selecting another tournament'),
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          color: AppTheme.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 130,
+                  bottom: 100,
+                  left: 16,
+                  right: 16,
+                ),
+                itemCount: allMatches.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                itemBuilder: (context, index) {
+                  final match = allMatches[index];
+                  return _buildMatchCard(context, match).animate().fadeIn(duration: 300.ms, delay: (index * 40).ms);
+                },
+              ),
       ),
     );
   }
 
   Widget _buildMatchCard(BuildContext context, md.Match match) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16.0),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCharcoal,
-        borderRadius: BorderRadius.circular(16),
-        border: match.isLive ? Border.all(color: AppTheme.primaryGreen.withOpacity(0.5), width: 1) : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    final locale = context.read<LocaleProvider>();
+
+    return InkWell(
+      onTap: () {
+        SoundService().playTap();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => MatchDetailsScreen(match: match)),
+        );
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceCharcoal,
           borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => MatchDetailsScreen(match: match)),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
+          border: Border.all(
+            color: match.isLive ? AppTheme.primaryGreen.withValues(alpha: 0.4) : Colors.white10,
+          ),
+          boxShadow: match.isLive
+              ? [
+                  BoxShadow(
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  )
+                ]
+              : null,
+        ),
+        child: Column(
+          children: [
+            // Top Status Bar
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      match.competition,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textMuted,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    if (match.isLive)
+                    if (match.isLive) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryGreen.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(4),
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.errorRed,
+                          shape: BoxShape.circle,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.primaryGreen,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${match.liveMinute}\' ${context.read<LocaleProvider>().translate('LIVE')}',
-                              style: GoogleFonts.inter(
-                                color: AppTheme.primaryGreen,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${locale.translate('LIVE')} ${match.liveMinute}\'',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.errorRed,
                         ),
-                      )
-                    else
+                      ),
+                    ] else ...[
+                      const Icon(Icons.schedule, color: AppTheme.textMuted, size: 14),
+                      const SizedBox(width: 6),
                       Text(
                         _formatMatchTime(match.matchTime),
                         style: GoogleFonts.inter(
@@ -220,96 +285,138 @@ class _MatchListScreenState extends State<MatchListScreen> {
                           color: AppTheme.textMuted,
                         ),
                       ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 24),
+                Text(
+                  match.competition,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Teams and Score
+            Row(
+              children: [
+                // Home Team
+                Expanded(
+                  child: Row(
+                    children: [
+                      ClubBadge(teamName: match.homeTeam, logoUrl: match.homeLogo, radius: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          match.homeTeam,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textWhite,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Center Score / VS
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.backgroundBlack,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: match.isLive
+                      ? Text(
+                          '${match.homeScore} - ${match.awayScore}',
+                          style: GoogleFonts.oswald(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryGreen,
+                          ),
+                        )
+                      : Text(
+                          locale.translate('VS'),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                ),
+
+                // Away Team
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          match.awayTeam,
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textWhite,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ClubBadge(teamName: match.awayTeam, logoUrl: match.awayLogo, radius: 18),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Bottom Info Bar & CTA
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildTeam(context, match.homeTeam, match.homeLogo),
-                    if (match.isLive)
-                      Text(
-                        '${match.homeScore} - ${match.awayScore}',
-                        style: GoogleFonts.inter(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.textWhite,
-                          letterSpacing: -1,
-                        ),
-                      )
-                    else
-                      Text(
-                        'VS',
-                        style: GoogleFonts.inter(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.textMuted.withOpacity(0.5),
-                        ),
-                      ),
-                    _buildTeam(context, match.awayTeam, match.awayLogo),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => MatchDetailsScreen(match: match)),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.surfaceObsidian,
-                      foregroundColor: AppTheme.textWhite,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(color: Colors.white10),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    child: Text(
-                      context.read<LocaleProvider>().translate('VIEW DRAFT'),
+                    const Icon(Icons.group_outlined, size: 16, color: AppTheme.textMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      '4 Players / Room',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
+                        color: AppTheme.textMuted,
                       ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryGreen.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    match.isLive ? locale.translate('JOIN GAME ROOM') : locale.translate('DRAFT'),
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryGreen,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildTeam(BuildContext context, String name, String logo) {
-    return Expanded(
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: Colors.white,
-            backgroundImage: NetworkImage(logo),
-            onBackgroundImageError: (_, __) {},
-          ),
-          const SizedBox(height: 12),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textWhite,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
       ),
     );
   }

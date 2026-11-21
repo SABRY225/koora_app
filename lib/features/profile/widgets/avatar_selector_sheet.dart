@@ -3,8 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/providers/app_state_provider.dart';
+import '../../../core/providers/locale_provider.dart';
 import '../../../core/services/sound_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
 
 class AvatarHelper {
   static const List<String> avatarAssets = [
@@ -156,10 +158,8 @@ class AvatarSelectorSheet extends StatelessWidget {
     SoundService().playTap();
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.surfaceCharcoal,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => const AvatarSelectorSheet(),
     );
   }
@@ -167,15 +167,25 @@ class AvatarSelectorSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppStateProvider>();
+    final locale = context.watch<LocaleProvider>();
+    final isArabic = locale.locale.languageCode == 'ar';
     final currentAvatar = appState.currentUser?.avatarUrl ?? '';
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.75,
+      ),
+      decoration: const BoxDecoration(
+        color: AppTheme.surfaceCharcoal,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Drag handle
           Container(
-            width: 40,
+            width: 44,
             height: 4,
             decoration: BoxDecoration(
               color: Colors.white24,
@@ -183,30 +193,59 @@ class AvatarSelectorSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+
+          // Header
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'اختر شخصيتك الكروية / CHOOSE AVATAR',
-                style: GoogleFonts.oswald(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textWhite,
-                  letterSpacing: 0.5,
-                ),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryGreen.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.sports_soccer_rounded, color: AppTheme.primaryGreen, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    isArabic ? 'اختر شخصيتك الكروية' : 'CHOOSE YOUR AVATAR',
+                    style: GoogleFonts.oswald(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textWhite,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
               ),
-              const Icon(Icons.sports_soccer, color: AppTheme.primaryGreen, size: 20),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: AppTheme.textMuted, size: 20),
+                onPressed: () => Navigator.pop(context),
+              ),
             ],
           ),
-          const SizedBox(height: 16),
+
+          Text(
+            isArabic
+                ? 'حدد مظهرك الكروي الفريد الذي سيظهر للمنافسين في المباريات'
+                : 'Select your signature look to display on match leaderboards',
+            style: GoogleFonts.inter(fontSize: 11.5, color: AppTheme.textMuted),
+          ),
+
+          const SizedBox(height: 18),
+
+          // Avatars Grid
           Expanded(
             child: GridView.builder(
               itemCount: AvatarHelper.avatarAssets.length,
+              physics: const BouncingScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
+                crossAxisCount: 3,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
-                childAspectRatio: 0.82,
+                childAspectRatio: 0.88,
               ),
               itemBuilder: (context, index) {
                 final asset = AvatarHelper.avatarAssets[index];
@@ -216,50 +255,96 @@ class AvatarSelectorSheet extends StatelessWidget {
                 return GestureDetector(
                   onTap: () async {
                     SoundService().playCoin();
-                    await context.read<AppStateProvider>().updateUserAvatar(asset);
-                    if (context.mounted) Navigator.pop(context);
+                    final success = await context.read<AppStateProvider>().updateUserAvatar(asset);
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      if (success) {
+                        AppFeedback.showSuccess(
+                          context,
+                          locale.translate('Profile updated successfully'),
+                        );
+                      } else {
+                        AppFeedback.showError(
+                          context,
+                          locale.translate('Failed to update avatar'),
+                        );
+                      }
+                    }
                   },
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected ? AppTheme.goldAccent : Colors.white12,
-                              width: isSelected ? 3 : 1.5,
-                            ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: AppTheme.goldAccent.withValues(alpha: 0.4),
-                                      blurRadius: 10,
-                                      spreadRadius: 2,
-                                    )
-                                  ]
-                                : null,
-                          ),
-                          child: ClipOval(
-                            child: Image.asset(
-                              asset,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        ),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? AppTheme.primaryGreen.withValues(alpha: 0.12)
+                          : AppTheme.backgroundBlack.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSelected ? AppTheme.goldAccent : Colors.white10,
+                        width: isSelected ? 2 : 1,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        name,
-                        style: GoogleFonts.inter(
-                          fontSize: 9.5,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? AppTheme.goldAccent : AppTheme.textMuted,
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: AppTheme.goldAccent.withValues(alpha: 0.3),
+                                blurRadius: 10,
+                                spreadRadius: 1,
+                              )
+                            ]
+                          : null,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            Container(
+                              width: 62,
+                              height: 62,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected ? AppTheme.goldAccent : Colors.white24,
+                                  width: 2,
+                                ),
+                              ),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  asset,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: const BoxDecoration(
+                                  color: AppTheme.goldAccent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: AppTheme.backgroundBlack,
+                                ),
+                              ),
+                          ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          name,
+                          style: GoogleFonts.oswald(
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? AppTheme.goldAccent : AppTheme.textWhite,
+                            letterSpacing: 0.5,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -270,4 +355,3 @@ class AvatarSelectorSheet extends StatelessWidget {
     );
   }
 }
-

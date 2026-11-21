@@ -11,6 +11,7 @@ import '../../core/providers/app_state_provider.dart';
 import '../../core/providers/locale_provider.dart';
 import '../../core/providers/wallet_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 
 class FullScreenVideoAdScreen extends StatefulWidget {
   final AdModel ad;
@@ -238,16 +239,11 @@ class _FullScreenVideoAdScreenState extends State<FullScreenVideoAdScreen> {
 
     if (shouldExit == true) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isArabic
-                  ? 'لم تكتمل مشاهدة الإعلان، لم يتم إضافة أي نقاط!'
-                  : 'Ad was not fully watched, no reward was granted!',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: AppTheme.errorRed,
-          ),
+        AppFeedback.showError(
+          context,
+          isArabic
+              ? 'لم تكتمل مشاهدة الإعلان، لم يتم إضافة أي نقاط!'
+              : 'Ad was not fully watched, no reward was granted!',
         );
       }
       return true;

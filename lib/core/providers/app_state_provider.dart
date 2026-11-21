@@ -85,4 +85,33 @@ class AppStateProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> updateProfile({required String username, String? avatarUrl}) async {
+    if (_currentUser == null) return false;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _apiService.put('/me', {
+        'username': username.trim(),
+        if (avatarUrl != null) 'avatarUrl': avatarUrl,
+      });
+
+      final data = response['data'] ?? {};
+      _currentUser = _currentUser!.copyWith(
+        username: data['username'] ?? username.trim(),
+        avatarUrl: data['avatarUrl'] ?? _currentUser!.avatarUrl,
+      );
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceAll('Exception: ', '').trim();
+      debugPrint('updateProfile error: $e');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
 }

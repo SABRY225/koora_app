@@ -258,8 +258,13 @@ class DraftProvider with ChangeNotifier {
       _isLoading = false;
       await fetchDraftState();
       return true;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
     } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      _errorMessage = e.toString().replaceAll('Exception: ', '').trim();
       _isLoading = false;
       notifyListeners();
       return false;

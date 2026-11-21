@@ -9,6 +9,7 @@ import '../../core/network/api_service.dart';
 import '../../core/providers/ad_provider.dart';
 import '../../core/providers/locale_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 
 class AddEditAdScreen extends StatefulWidget {
   final AdModel? existingAd;
@@ -123,24 +124,12 @@ class _AddEditAdScreenState extends State<AddEditAdScreen> {
           _videoUrlController.text = uploadedUrl;
         });
         _initPreviewPlayer(uploadedUrl);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'تم رفع الفيديو بنجاح!',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: AppTheme.primaryGreen,
-          ),
-        );
+        AppFeedback.showSuccess(context, 'Video uploaded successfully');
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              adProvider.errorMessage ?? 'فشل في رفع الفيديو',
-              style: GoogleFonts.inter(),
-            ),
-            backgroundColor: AppTheme.errorRed,
-          ),
+        AppFeedback.showError(
+          context,
+          adProvider.errorMessage,
+          fallbackMessage: 'Failed to upload video',
         );
       }
     }
@@ -205,12 +194,7 @@ class _AddEditAdScreenState extends State<AddEditAdScreen> {
   Future<void> _handleSave() async {
     if (!_formKey.currentState!.validate()) return;
     if (_videoUrlController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('الرجاء رفع فيديو أو إدخال رابط الفيديو', style: GoogleFonts.inter()),
-          backgroundColor: AppTheme.errorRed,
-        ),
-      );
+      AppFeedback.showError(context, 'Please enter video URL or upload a file');
       return;
     }
 
@@ -258,21 +242,15 @@ class _AddEditAdScreenState extends State<AddEditAdScreen> {
 
       if (success) {
         Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.existingAd != null ? 'تم تعديل الإعلان بنجاح' : 'تم إضافة الإعلان بنجاح',
-              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-            ),
-            backgroundColor: AppTheme.primaryGreen,
-          ),
+        AppFeedback.showSuccess(
+          context,
+          widget.existingAd != null ? 'تم تعديل الإعلان بنجاح' : 'تم إضافة الإعلان بنجاح',
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(adProvider.errorMessage ?? 'حدث خطأ أثناء الحفظ'),
-            backgroundColor: AppTheme.errorRed,
-          ),
+        AppFeedback.showError(
+          context,
+          adProvider.errorMessage,
+          fallbackMessage: 'حدث خطأ أثناء الحفظ',
         );
       }
     }

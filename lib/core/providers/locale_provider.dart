@@ -3,8 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class LocaleProvider with ChangeNotifier {
   Locale _locale = const Locale('en');
+  bool _hasSelectedLanguage = false;
 
   Locale get locale => _locale;
+  bool get hasSelectedLanguage => _hasSelectedLanguage;
 
   LocaleProvider();
 
@@ -16,24 +18,37 @@ class LocaleProvider with ChangeNotifier {
 
   Future<void> _loadLanguage() async {
     final prefs = await SharedPreferences.getInstance();
+    _hasSelectedLanguage = prefs.getBool('has_selected_language') ?? false;
     final String? langCode = prefs.getString('language_code');
     if (langCode != null) {
       _locale = Locale(langCode);
-      notifyListeners();
+    } else {
+      // Detect device locale by default
+      final deviceLocale = WidgetsBinding.instance.platformDispatcher.locale;
+      if (deviceLocale.languageCode.toLowerCase() == 'ar') {
+        _locale = const Locale('ar');
+      } else {
+        _locale = const Locale('en');
+      }
     }
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(String langCode) async {
+    _locale = Locale(langCode);
+    _hasSelectedLanguage = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language_code', langCode);
+    await prefs.setBool('has_selected_language', true);
+    notifyListeners();
   }
 
   Future<void> toggleLanguage() async {
     if (_locale.languageCode == 'en') {
-      _locale = const Locale('ar');
+      await setLanguage('ar');
     } else {
-      _locale = const Locale('en');
+      await setLanguage('en');
     }
-    
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('language_code', _locale.languageCode);
-    
-    notifyListeners();
   }
 
   String translate(String key) {
@@ -119,6 +134,130 @@ class LocaleProvider with ChangeNotifier {
       'AD_REWARD': 'Ad Reward',
       'Current Balance': 'Available Balance',
       'COINS BREAKDOWN': 'Coins History',
+      // Error Codes & API Messages
+      'INVALID_CREDENTIALS': 'Invalid email or password',
+      'DUPLICATE_EMAIL': 'An account with this email already exists',
+      'DUPLICATE_USERNAME': 'This username is already taken',
+      'INSUFFICIENT_FUNDS': 'Insufficient wallet balance (500 Coins required)',
+      'GAME_FULL': 'Game room capacity reached (max 4 players)',
+      'ALREADY_JOINED': 'You have already joined this game room',
+      'GAME_CANCELLED': 'This game has been cancelled',
+      'GAME_FINISHED': 'This game has already finished',
+      'GAME_NOT_FOUND': 'Game room not found',
+      'INVALID_GAME_STATE': 'Game room is not in drafting mode',
+      'WRONG_TURN': 'It is not your turn to draft',
+      'TURN_EXPIRED': 'This draft turn has expired',
+      'PLAYER_ALREADY_TAKEN': 'This player has already been drafted by another participant',
+      'PLAYER_NOT_FOUND': 'Football player not found',
+      'MATCH_NOT_FOUND': 'Match not found',
+      'FIXTURE_NOT_FOUND': 'Match fixture not found',
+      'UNSUPPORTED_COMPETITION': 'Competition is not supported',
+      'AD_NOT_FOUND': 'Ad not found or inactive',
+      'AD_EXPIRED': 'This ad has expired',
+      'ADMIN_NO_REWARD': 'Admin accounts cannot earn ad rewards',
+      'ADMIN_NOT_ALLOWED': 'Admin accounts cannot perform this action',
+      'WALLET_NOT_FOUND': 'Wallet not found',
+      'USER_NOT_FOUND': 'User account not found',
+      'FORBIDDEN': 'You do not have permission to perform this action',
+      'UNAUTHORIZED': 'Session expired. Please log in again.',
+      'VALIDATION_ERROR': 'Invalid input data. Please verify your fields.',
+      'NETWORK_ERROR': 'No internet connection. Please check your network.',
+      'TIMEOUT': 'Connection timed out. Please try again.',
+      'CONNECTION_ERROR': 'Unable to connect to the server. Please try again later.',
+      'UNKNOWN_ERROR': 'An unexpected error occurred. Please try again.',
+      'INTERNAL_SERVER_ERROR': 'Server error occurred. Please try again later.',
+      // Action & Screen Messages
+      'Login successful': 'Login successful! Welcome back.',
+      'Registration successful': 'Account created successfully!',
+      'Profile updated successfully': 'Profile updated successfully!',
+      'Failed to update avatar': 'Failed to update avatar',
+      'Ad deleted successfully': 'Ad and video file deleted successfully',
+      'Ad saved successfully': 'Ad saved successfully',
+      'Reward claimed successfully': 'Reward added successfully to your wallet!',
+      'Failed to load profile.': 'Failed to load profile.',
+      'No active ads available right now.': 'No active ads available right now.',
+      'Please enter video URL or upload a file': 'Please upload a video or enter video URL',
+      'Failed to upload video': 'Failed to upload video',
+      'Video uploaded successfully': 'Video uploaded successfully!',
+      'An unexpected error occurred': 'An unexpected error occurred. Please try again.',
+      'Draft pick successful': 'Player drafted successfully!',
+      'Wait for your turn': 'Wait for your turn',
+      // Auth Screen Translations
+      'WELCOME': 'WELCOME',
+      'BACK': 'BACK',
+      'Enter the arena.': 'Enter the arena.',
+      'Email': 'Email',
+      'Enter your email': 'Enter your email',
+      'Password': 'Password',
+      'Enter your password': 'Enter your password',
+      'Forgot Password?': 'Forgot Password?',
+      'LOGIN': 'LOGIN',
+      "Don't have an account? ": "Don't have an account? ",
+      'Create Account': 'Create Account',
+      'JOIN THE LEAGUE': 'JOIN THE LEAGUE',
+      'Create your profile to start competing in global\ntournaments.': 'Create your profile to start competing in global\ntournaments.',
+      'Username': 'Username',
+      'Enter unique username': 'Enter unique username',
+      'Confirm Password': 'Confirm Password',
+      'Confirm your password': 'Confirm your password',
+      'CREATE ACCOUNT': 'CREATE ACCOUNT',
+      'Welcome Bonus!': 'Welcome Bonus!',
+      'Join now and get ': 'Join now and get ',
+      '500 Coins': '500 Coins',
+      ' instantly.': ' instantly.',
+      'Already have an account? ': 'Already have an account? ',
+      'Login here': 'Login here',
+      // Language Selection Screen
+      'Choose App Language': 'Choose App Language',
+      'Select your preferred language to continue': 'Select your preferred language to continue',
+      'You can change this anytime from settings.': 'You can change this anytime from settings.',
+      'Arabic': 'العربية (Arabic)',
+      'English': 'English',
+      'Continue': 'Continue',
+      'Language': 'Language',
+      'PRIZE POOL': 'PRIZE POOL',
+      '1st Place': '1st Place',
+      '2nd Place': '2nd Place',
+      '3rd & 4th Place': '3rd & 4th Place',
+      'RULES & DRAFT': 'RULES & DRAFT',
+      'Snake Draft (4 Players)': 'Snake Draft (4 Players)',
+      '30 Seconds Per Turn': '30 Seconds Per Turn',
+      'Entry: 500 Coins': 'Entry: 500 Coins',
+      'YOUR BALANCE': 'YOUR BALANCE',
+      'TOP 3 PODIUM': 'TOP 3 PODIUM',
+      'No matches found': 'No matches found',
+      'Try selecting another tournament': 'Try selecting another tournament',
+      // Account & Password Management
+      'FORGOT PASSWORD': 'FORGOT PASSWORD',
+      'Reset Password': 'Reset Password',
+      'Reset your password': 'Reset your password',
+      'Enter your registered email to receive a verification code': 'Enter your registered email to receive a verification code',
+      'SEND CODE': 'SEND CODE',
+      'Verification Code': 'Verification Code',
+      'Enter 6-digit code': 'Enter 6-digit code',
+      'New Password': 'New Password',
+      'Enter new password': 'Enter new password',
+      'RESET PASSWORD': 'RESET PASSWORD',
+      'Password reset successfully': 'Password reset successfully!',
+      'Account & Security': 'Account & Security',
+      'Edit Profile': 'Edit Profile',
+      'Update Profile': 'Update Profile',
+      'Edit Username': 'Edit Username',
+      'SAVE CHANGES': 'SAVE CHANGES',
+      'Change Password': 'Change Password',
+      'Current Password': 'Current Password',
+      'Enter current password': 'Enter current password',
+      'UPDATE PASSWORD': 'UPDATE PASSWORD',
+      'Password changed successfully': 'Password changed successfully!',
+      'Delete Account': 'Delete Account',
+      'Delete Account Warning': 'Are you sure you want to delete your account? All your game history, coins, and ranking will be permanently erased. This action cannot be undone.',
+      'DELETE ACCOUNT': 'DELETE ACCOUNT',
+      'Account deleted successfully': 'Account deleted successfully.',
+      'INVALID_CURRENT_PASSWORD': 'Current password is incorrect',
+      'INVALID_OTP': 'Invalid verification code',
+      'EXPIRED_OTP': 'The verification code has expired. Please request a new one.',
+      'MAX_ATTEMPTS_EXCEEDED': 'Too many incorrect attempts. Please request a new code.',
+      'INVALID_PASSWORD': 'Password is incorrect',
     },
     'ar': {
       'HOME': 'الرئيسية',
@@ -202,6 +341,18 @@ class LocaleProvider with ChangeNotifier {
       'DRAFT': 'درفت',
       'All': 'الكل',
       'Premier League': 'الدوري الإنجليزي',
+      'PRIZE POOL': 'جوائز الغرفة',
+      '1st Place': 'المركز الأول',
+      '2nd Place': 'المركز الثاني',
+      '3rd & 4th Place': 'المركز الثالث والرابع',
+      'RULES & DRAFT': 'قواعد الغرفة والدرافت',
+      'Snake Draft (4 Players)': 'درافت (٤ لاعبين)',
+      '30 Seconds Per Turn': '٣٠ ثانية لكل دور',
+      'Entry: 500 Coins': 'رسوم الدخول: ٥٠٠ عملة',
+      'YOUR BALANCE': 'رصيدك الحالي',
+      'TOP 3 PODIUM': 'منصة التتويج',
+      'No matches found': 'لا توجد مباريات مطابقة',
+      'Try selecting another tournament': 'جرب اختيار بطولة أخرى',
       'La Liga': 'الدوري الإسباني',
       'Saudi Pro League': 'دوري روشن السعودي',
       'WELCOME_BONUS': 'هدية تسجيل',
@@ -212,6 +363,118 @@ class LocaleProvider with ChangeNotifier {
       'AD_REWARD': 'مكافأة مشاهدة إعلان',
       'Current Balance': 'الرصيد المتاح',
       'COINS BREAKDOWN': 'سجل مصادر العملات',
+      // Error Codes & API Messages
+      'INVALID_CREDENTIALS': 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
+      'DUPLICATE_EMAIL': 'يوجد حساب مسجل بالفعل بهذا البريد الإلكتروني',
+      'DUPLICATE_USERNAME': 'اسم المستخدم هذا مستخدم بالفعل، يرجى اختيار اسم آخر',
+      'INSUFFICIENT_FUNDS': 'رصيدك غير كافٍ للدخول (تحتاج ٥٠٠ عملة)',
+      'GAME_FULL': 'اكتملت سعة الغرفة (٤ لاعبين كحد أقصى)',
+      'ALREADY_JOINED': 'أنت منضم بالفعل لهذه الغرفة',
+      'GAME_CANCELLED': 'تم إلغاء هذه المباراة',
+      'GAME_FINISHED': 'انتهت هذه المباراة بالفعل',
+      'GAME_NOT_FOUND': 'غرفة اللعبة غير موجودة',
+      'INVALID_GAME_STATE': 'غرفة اللعبة ليست في مرحلة الاختيار حالياً',
+      'WRONG_TURN': 'ليس دورك الآن في الاختيار',
+      'TURN_EXPIRED': 'انتهى وقت هذا الدور في الاختيار',
+      'PLAYER_ALREADY_TAKEN': 'تم اختيار هذا اللاعب بالفعل من قِبل منافس آخر',
+      'PLAYER_NOT_FOUND': 'اللاعب غير موجود',
+      'MATCH_NOT_FOUND': 'المباراة غير موجودة',
+      'FIXTURE_NOT_FOUND': 'بيانات المباراة غير متوفرة',
+      'UNSUPPORTED_COMPETITION': 'هذه البطولة غير مدعومة حالياً',
+      'AD_NOT_FOUND': 'الإعلان غير موجود أو غير نشط',
+      'AD_EXPIRED': 'هذا الإعلان منتهي الصلاحية',
+      'ADMIN_NO_REWARD': 'حسابات الإدارة لا يمكنها استلام مكافآت الإعلانات',
+      'ADMIN_NOT_ALLOWED': 'غير مسموح بهذا الإجراء لحسابات الإدارة',
+      'WALLET_NOT_FOUND': 'المحفظة غير موجودة',
+      'USER_NOT_FOUND': 'حساب المستخدم غير موجود',
+      'FORBIDDEN': 'ليس لديك صلاحية لتنفيذ هذا الإجراء',
+      'UNAUTHORIZED': 'انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى',
+      'VALIDATION_ERROR': 'البيانات المدخلة غير صحيحة، يرجى مراجعة الحقول',
+      'NETWORK_ERROR': 'لا يوجد اتصال بالإنترنت، يرجى التحقق من الشبكة',
+      'TIMEOUT': 'انتهت مهلة الاتصال بالخادم، يرجى المحاولة ثانية',
+      'CONNECTION_ERROR': 'تعذر الاتصال بالخادم، يرجى المحاولة لاحقاً',
+      'UNKNOWN_ERROR': 'حدث خطأ غير متوقع، يرجى المحاولة ثانية',
+      'INTERNAL_SERVER_ERROR': 'حدث خطأ في الخادم، يرجى المحاولة لاحقاً',
+      // Action & Screen Messages
+      'Login successful': 'تم تسجيل الدخول بنجاح! أهلاً بك.',
+      'Registration successful': 'تم إنشاء الحساب بنجاح!',
+      'Profile updated successfully': 'تم تحديث الملف الشخصي بنجاح!',
+      'Failed to update avatar': 'فشل في تحديث الصورة الرمزية',
+      'Ad deleted successfully': 'تم حذف الإعلان وملف الفيديو بنجاح',
+      'Ad saved successfully': 'تم حفظ الإعلان بنجاح',
+      'Reward claimed successfully': 'تمت إضافة المكافأة إلى محفظتك بنجاح!',
+      'Failed to load profile.': 'فشل تحميل الملف الشخصي.',
+      'No active ads available right now.': 'لا توجد إعلانات نشطة متاحة حالياً.',
+      'Please enter video URL or upload a file': 'الرجاء رفع فيديو أو إدخال رابط الفيديو',
+      'Failed to upload video': 'فشل في رفع الفيديو',
+      'Video uploaded successfully': 'تم رفع الفيديو بنجاح!',
+      'An unexpected error occurred': 'حدث خطأ غير متوقع، يرجى المحاولة ثانية',
+      'Draft pick successful': 'تم اختيار اللاعب بنجاح!',
+      'Wait for your turn': 'انتظر دورك في الاختيار',
+      // Auth Screen Translations
+      'WELCOME': 'مرحباً',
+      'BACK': 'بعودتك',
+      'Enter the arena.': 'ادخل إلى ساحة المنافسة والتحدي.',
+      'Email': 'البريد الإلكتروني',
+      'Enter your email': 'أدخل بريدك الإلكتروني',
+      'Password': 'كلمة المرور',
+      'Enter your password': 'أدخل كلمة المرور',
+      'Forgot Password?': 'هل نسيت كلمة المرور؟',
+      'LOGIN': 'تسجيل الدخول',
+      "Don't have an account? ": "ليس لديك حساب؟ ",
+      'Create Account': 'إنشاء حساب جديد',
+      'JOIN THE LEAGUE': 'انضم إلى الدوري',
+      'Create your profile to start competing in global\ntournaments.': 'أنشئ ملفك الشخصي وابدأ المنافسة في أقوى البطولات العالمية.',
+      'Username': 'اسم المستخدم',
+      'Enter unique username': 'أدخل اسم المستخدم المميز',
+      'Confirm Password': 'تأكيد كلمة المرور',
+      'Confirm your password': 'أعد إدخال كلمة المرور',
+      'CREATE ACCOUNT': 'إنشاء الحساب',
+      'Welcome Bonus!': 'مكافأة التسجيل المجانية!',
+      'Join now and get ': 'انضم الآن واحصل على ',
+      '500 Coins': '٥٠٠ عملة',
+      ' instantly.': ' فوراً لحسابك.',
+      'Already have an account? ': 'لديك حساب بالفعل؟ ',
+      'Login here': 'سجل الدخول هنا',
+      // Language Selection Screen
+      'Choose App Language': 'اختر لغة التطبيق',
+      'Select your preferred language to continue': 'اختر لغتك المفضلة للمتابعة والاستمتاع بالتجربة',
+      'You can change this anytime from settings.': 'يمكنك تغيير اللغة في أي وقت من الإعدادات.',
+      'Arabic': 'العربية (Arabic)',
+      'English': 'English (الإنجليزية)',
+      'Continue': 'متابعة',
+      'Language': 'اللغة',
+      // Account & Password Management
+      'FORGOT PASSWORD': 'استعادة كلمة المرور',
+      'Reset Password': 'إعادة تعيين كلمة المرور',
+      'Reset your password': 'إعادة تعيين كلمة المرور',
+      'Enter your registered email to receive a verification code': 'أدخل بريدك الإلكتروني المسجل لاستلام رمز التحقق',
+      'SEND CODE': 'إرسال الرمز',
+      'Verification Code': 'رمز التحقق',
+      'Enter 6-digit code': 'أدخل الرمز المكون من 6 أرقام',
+      'New Password': 'كلمة المرور الجديدة',
+      'Enter new password': 'أدخل كلمة المرور الجديدة',
+      'RESET PASSWORD': 'تغيير كلمة المرور',
+      'Password reset successfully': 'تمت إعادة تعيين كلمة المرور بنجاح!',
+      'Account & Security': 'الحساب والأمان',
+      'Edit Profile': 'تعديل الملف الشخصي',
+      'Update Profile': 'تحديث البيانات',
+      'Edit Username': 'تعديل اسم المستخدم',
+      'SAVE CHANGES': 'حفظ التعديلات',
+      'Change Password': 'تغيير كلمة المرور',
+      'Current Password': 'كلمة المرور الحالية',
+      'Enter current password': 'أدخل كلمة المرور الحالية',
+      'UPDATE PASSWORD': 'تحديث كلمة المرور',
+      'Password changed successfully': 'تم تغيير كلمة المرور بنجاح!',
+      'Delete Account': 'حذف الحساب',
+      'Delete Account Warning': 'هل أنت متأكد من رغبتك في حذف حسابك نهائياً؟ سيتم حذف جميع بياناتك وسجل المباريات والعملات وترتيبك العالمي بشكل دائم، ولا يمكن التراجع عن هذه الخطوة.',
+      'DELETE ACCOUNT': 'حذف الحساب نهائياً',
+      'Account deleted successfully': 'تم حذف الحساب بنجاح.',
+      'INVALID_CURRENT_PASSWORD': 'كلمة المرور الحالية غير صحيحة',
+      'INVALID_OTP': 'رمز التحقق غير صحيح',
+      'EXPIRED_OTP': 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد',
+      'MAX_ATTEMPTS_EXCEEDED': 'تم تجاوز الحد الأقصى للمحاولات، يرجى طلب رمز جديد',
+      'INVALID_PASSWORD': 'كلمة المرور غير صحيحة',
     }
   };
 }

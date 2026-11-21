@@ -15,6 +15,7 @@ import 'core/theme/app_theme.dart';
 import 'core/utils/token_manager.dart';
 import 'features/admin/admin_dashboard_screen.dart';
 import 'features/auth/login_screen.dart';
+import 'features/language/language_selection_screen.dart';
 import 'features/main/main_screen.dart';
 
 void main() async {
@@ -95,6 +96,10 @@ class _UFLAppState extends State<UFLApp> {
               body: Center(child: CircularProgressIndicator(color: AppTheme.primaryGreen)),
             );
           }
+          if (!localeProvider.hasSelectedLanguage) {
+            return const LanguageSelectionScreen();
+          }
+
           final data = snapshot.data ?? {};
           final isLoggedIn = data['isLoggedIn'] == true;
           final role = (data['role'] ?? '').toString().toLowerCase();

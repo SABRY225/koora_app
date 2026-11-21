@@ -14,6 +14,7 @@ import '../live_game/live_game_screen.dart';
 import '../match/game_lobby_screen.dart';
 import 'widgets/player_card_widget.dart';
 import 'widgets/tactical_pitch_widget.dart';
+import '../../core/utils/app_feedback.dart';
 
 class DraftScreen extends StatefulWidget {
   final md.Match match;
@@ -457,33 +458,27 @@ class _DraftScreenState extends State<DraftScreen> {
           isSelected: alreadyPicked,
           onSelect: isMyTurn && !alreadyPicked
               ? () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final ok = await draft.selectPlayer(player.id);
                   if (ok && mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isArabic ? 'تم اختيار ${player.name} بنجاح!' : 'Selected ${player.name} successfully!',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-                        ),
-                        backgroundColor: AppTheme.primaryGreen,
-                        duration: const Duration(seconds: 2),
-                      ),
+                    AppFeedback.showSuccess(
+                      context,
+                      isArabic ? 'تم اختيار ${player.name} بنجاح!' : 'Selected ${player.name} successfully!',
+                    );
+                  } else if (!ok && mounted) {
+                    AppFeedback.showError(
+                      context,
+                      draft.errorMessage,
+                      fallbackMessage: 'Draft pick failed',
                     );
                   }
                 }
               : () {
                   if (!isMyTurn) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isArabic
-                              ? 'انتظر دورك في الاختيار (دور: ${draft.activePlayerName})'
-                              : 'Wait for your turn (Current: ${draft.activePlayerName})',
-                        ),
-                        backgroundColor: AppTheme.surfaceCharcoal,
-                        duration: const Duration(milliseconds: 1200),
-                      ),
+                    AppFeedback.showInfo(
+                      context,
+                      isArabic
+                          ? 'انتظر دورك في الاختيار (دور: ${draft.activePlayerName})'
+                          : 'Wait for your turn (Current: ${draft.activePlayerName})',
                     );
                   }
                 },

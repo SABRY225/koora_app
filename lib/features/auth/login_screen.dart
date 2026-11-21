@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/locale_provider.dart';
+import '../../core/services/sound_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../main/main_screen.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/widgets/app_logo.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../language/language_selection_screen.dart';
+import '../main/main_screen.dart';
 import 'register_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -28,15 +34,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    if (_emailController.text.isNotEmpty && _passwordController.text.isNotEmpty) {
+    SoundService().playTap();
+    final locale = context.read<LocaleProvider>();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isNotEmpty && password.isNotEmpty) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final success = await authProvider.login(
-        _emailController.text,
-        _passwordController.text,
-      );
+      final success = await authProvider.login(email, password);
 
       if (mounted) {
         if (success) {
+          AppFeedback.showSuccess(context, 'Login successful');
           if (authProvider.isAdmin) {
             Navigator.pushReplacement(
               context,
@@ -49,68 +58,19 @@ class _LoginScreenState extends State<LoginScreen> {
             );
           }
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(authProvider.errorMessage ?? 'Login failed'),
-              backgroundColor: AppTheme.errorRed,
-            ),
+          AppFeedback.showError(
+            context,
+            authProvider.errorCode ?? authProvider.errorMessage,
+            fallbackMessage: 'INVALID_CREDENTIALS',
           );
         }
       }
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.read<LocaleProvider>().translate('Please enter email and password')),
-          backgroundColor: AppTheme.errorRed,
-        ),
+      AppFeedback.showError(
+        context,
+        locale.translate('Please enter email and password'),
       );
     }
-  }
-
-  Widget _buildLogo() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceCharcoal,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primaryGreen.withOpacity(0.05),
-            blurRadius: 30,
-            spreadRadius: 5,
-          ),
-        ],
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppTheme.primaryGreen, width: 2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Text(
-              'UFL',
-              style: GoogleFonts.oswald(
-                fontSize: 36,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.primaryGreen,
-                height: 1.1,
-              ),
-            ),
-            Text(
-              'SPORTS GAMING',
-              style: GoogleFonts.inter(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.textWhite,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildInputField({
@@ -128,27 +88,40 @@ class _LoginScreenState extends State<LoginScreen> {
           style: GoogleFonts.inter(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: AppTheme.textWhite.withOpacity(0.9),
+            color: AppTheme.textWhite.withValues(alpha: 0.9),
           ),
         ),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
           obscureText: isPassword ? _obscurePassword : false,
-          style: const TextStyle(color: AppTheme.textWhite),
+          style: GoogleFonts.inter(color: AppTheme.textWhite, fontSize: 15),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: GoogleFonts.inter(color: AppTheme.textMuted.withOpacity(0.5)),
+            hintStyle: GoogleFonts.inter(color: AppTheme.textMuted.withValues(alpha: 0.45)),
             filled: true,
             fillColor: AppTheme.surfaceCharcoal,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Colors.white10),
             ),
-            prefixIcon: Icon(icon, color: AppTheme.textMuted),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Colors.white10),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppTheme.primaryGreen, width: 1.5),
+            ),
+            prefixIcon: Icon(icon, color: AppTheme.textMuted, size: 22),
             suffixIcon: isPassword
                 ? IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: AppTheme.textMuted),
+                    icon: Icon(
+                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      color: AppTheme.textMuted,
+                      size: 20,
+                    ),
                     onPressed: () {
                       setState(() {
                         _obscurePassword = !_obscurePassword;
@@ -164,92 +137,165 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final locale = context.watch<LocaleProvider>();
+    final isArabic = locale.locale.languageCode == 'ar';
+
     return Scaffold(
+      backgroundColor: AppTheme.backgroundBlack,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Top Bar: Language Switcher Capsule
+                Align(
+                  alignment: isArabic ? Alignment.topLeft : Alignment.topRight,
+                  child: InkWell(
+                    onTap: () {
+                      SoundService().playTap();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const LanguageSelectionScreen(isFromSettings: true),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceCharcoal,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppTheme.primaryGreen.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isArabic ? '🇸🇦' : '🇬🇧',
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isArabic ? 'العربية' : 'English',
+                            style: GoogleFonts.inter(
+                              color: AppTheme.primaryGreen,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_drop_down, color: AppTheme.primaryGreen, size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 // App Logo
-                Center(child: _buildLogo()),
-                const SizedBox(height: 40),
-                
-                // Welcome Text
+                Center(child: AppLogo.hero(size: 105)),
+                const SizedBox(height: 28),
+
+                // Welcome Heading
                 Center(
                   child: Column(
                     children: [
-                      Text(
-                        context.watch<LocaleProvider>().translate('WELCOME'),
-                        style: GoogleFonts.oswald(
-                          fontSize: 56,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textWhite,
-                          height: 1.0,
+                      if (isArabic)
+                        Text(
+                          'مرحباً بعودتك',
+                          style: GoogleFonts.oswald(
+                            fontSize: 42,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textWhite,
+                            height: 1.1,
+                          ),
+                        )
+                      else ...[
+                        Text(
+                          locale.translate('WELCOME'),
+                          style: GoogleFonts.oswald(
+                            fontSize: 48,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textWhite,
+                            height: 1.0,
+                          ),
                         ),
-                      ),
-                      Text(
-                        context.watch<LocaleProvider>().translate('BACK'),
-                        style: GoogleFonts.oswald(
-                          fontSize: 56,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryGreen,
-                          height: 1.0,
+                        Text(
+                          locale.translate('BACK'),
+                          style: GoogleFonts.oswald(
+                            fontSize: 48,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryGreen,
+                            height: 1.0,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                      ],
+                      const SizedBox(height: 10),
                       Text(
-                        context.watch<LocaleProvider>().translate('Enter the arena.'),
+                        locale.translate('Enter the arena.'),
                         style: GoogleFonts.inter(
-                          fontSize: 16,
+                          fontSize: 15,
                           color: AppTheme.textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 48),
+                const SizedBox(height: 36),
 
                 // Email Field
                 _buildInputField(
-                  label: context.watch<LocaleProvider>().translate('Email'),
-                  hint: 'player@ufl.com',
+                  label: locale.translate('Email'),
+                  hint: locale.translate('Enter your email'),
                   icon: Icons.email_outlined,
                   controller: _emailController,
                 ),
-                const SizedBox(height: 20),
-                
+                const SizedBox(height: 18),
+
                 // Password Field
                 _buildInputField(
-                  label: context.watch<LocaleProvider>().translate('Password'),
-                  hint: '••••••••',
+                  label: locale.translate('Password'),
+                  hint: locale.translate('Enter your password'),
                   icon: Icons.lock_outline,
                   controller: _passwordController,
                   isPassword: true,
                 ),
-                
+
                 // Forgot Password
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: isArabic ? Alignment.centerLeft : Alignment.centerRight,
                   child: TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      SoundService().playTap();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ForgotPasswordScreen(
+                            initialEmail: _emailController.text.trim(),
+                          ),
+                        ),
+                      );
+                    },
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
-                      context.watch<LocaleProvider>().translate('Forgot Password?'),
+                      locale.translate('Forgot Password?'),
                       style: GoogleFonts.inter(
                         color: AppTheme.primaryGreen,
                         fontWeight: FontWeight.w600,
+                        fontSize: 13,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
 
                 // Login Button
                 Consumer<AuthProvider>(
@@ -259,8 +305,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primaryGreen,
                         foregroundColor: AppTheme.backgroundBlack,
+                        elevation: 4,
+                        shadowColor: AppTheme.primaryGreen.withValues(alpha: 0.35),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
@@ -277,15 +325,18 @@ class _LoginScreenState extends State<LoginScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  context.watch<LocaleProvider>().translate('LOGIN'),
+                                  locale.translate('LOGIN'),
                                   style: GoogleFonts.oswald(
                                     fontSize: 20,
                                     fontWeight: FontWeight.bold,
-                                    letterSpacing: 1,
+                                    letterSpacing: 1.2,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward, size: 24),
+                                Icon(
+                                  isArabic ? Icons.arrow_back : Icons.arrow_forward,
+                                  size: 22,
+                                ),
                               ],
                             ),
                     );
@@ -293,32 +344,34 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Create Account
+                // Create Account Link
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      context.watch<LocaleProvider>().translate("Don't have an account? "),
-                      style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 15),
+                      locale.translate("Don't have an account? "),
+                      style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 14),
                     ),
                     GestureDetector(
                       onTap: () {
+                        SoundService().playTap();
                         Navigator.push(
                           context,
                           MaterialPageRoute(builder: (_) => const RegisterScreen()),
                         );
                       },
                       child: Text(
-                        context.watch<LocaleProvider>().translate('Create Account'),
+                        locale.translate('Create Account'),
                         style: GoogleFonts.inter(
-                          color: AppTheme.textWhite,
+                          color: AppTheme.primaryGreen,
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: 15,
                         ),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
               ],
             ),
           ),

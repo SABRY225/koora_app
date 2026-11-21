@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/models.dart' as md;
 import '../../core/theme/app_theme.dart';
@@ -9,6 +11,8 @@ import '../../core/providers/wallet_provider.dart';
 import '../draft/draft_screen.dart';
 import 'game_lobby_screen.dart';
 import '../../core/services/sound_service.dart';
+import '../../core/utils/app_feedback.dart';
+import '../../core/widgets/club_badge.dart';
 
 class MatchDetailsScreen extends StatefulWidget {
   final md.Match match;
@@ -23,86 +27,11 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   bool _isJoining = false;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.watch<LocaleProvider>().translate('MATCH DETAILS')),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            // Match Header
-            Container(
-              padding: const EdgeInsets.all(24.0),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceCharcoal,
-                borderRadius: BorderRadius.circular(16),
-                border: widget.match.isLive ? Border.all(color: AppTheme.primaryGreen, width: 2) : null,
-              ),
-              child: Column(
-                children: [
-                  Text(widget.match.competition, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: AppTheme.textMuted)),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _buildTeam(context, widget.match.homeTeam, widget.match.homeLogo),
-                      if (widget.match.isLive)
-                        Column(
-                          children: [
-                            Text('${widget.match.homeScore} - ${widget.match.awayScore}', style: Theme.of(context).textTheme.displayLarge),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppTheme.errorRed,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text('${context.watch<LocaleProvider>().translate('LIVE')} ${widget.match.liveMinute}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                            )
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            Text(context.watch<LocaleProvider>().translate('VS'), style: Theme.of(context).textTheme.displayMedium?.copyWith(color: AppTheme.textMuted)),
-                            const SizedBox(height: 4),
-                            Text(_formatMatchTime(widget.match.matchTime), style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
-                      _buildTeam(context, widget.match.awayTeam, widget.match.awayLogo),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-            
-            // Info text
-            Text(context.watch<LocaleProvider>().translate('PLAYERS PER ROOM: 4'), style: Theme.of(context).textTheme.bodyLarge),
-            const SizedBox(height: 8),
-            Text(context.watch<LocaleProvider>().translate('ENTRY FEE: 500 COINS'), style: Theme.of(context).textTheme.displaySmall?.copyWith(color: AppTheme.goldAccent)),
-            const Spacer(),
-            
-            // Join Button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _isJoining ? null : () => _handleJoinGame(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: _isJoining 
-                      ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: AppTheme.surfaceObsidian, strokeWidth: 2))
-                      : Text(context.watch<LocaleProvider>().translate('JOIN GAME'), style: const TextStyle(fontSize: 20)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-          ],
-        ),
-      ),
-    );
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<AppStateProvider>().fetchUserProfile();
+    });
   }
 
   String _formatMatchTime(String rawTime) {
@@ -115,27 +44,479 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     }
   }
 
-  Widget _buildTeam(BuildContext context, String name, String logo) {
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: 40,
-          backgroundColor: Colors.white,
-          backgroundImage: NetworkImage(logo),
-          onBackgroundImageError: (_, __) {},
+  @override
+  Widget build(BuildContext context) {
+    final locale = context.watch<LocaleProvider>();
+    final appState = context.watch<AppStateProvider>();
+    final userCoins = appState.currentUser?.coins ?? 0;
+    final hasEnoughCoins = userCoins >= 500;
+
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundBlack,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: AppTheme.textWhite, size: 20),
+          onPressed: () {
+            SoundService().playTap();
+            Navigator.pop(context);
+          },
         ),
-        const SizedBox(height: 12),
-        Text(name, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.bold)),
+        title: Text(
+          locale.translate('MATCH DETAILS'),
+          style: GoogleFonts.inter(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.textWhite,
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Match Header Card
+            _buildMatchHeader(context, locale).animate().fadeIn(duration: 350.ms).slideY(begin: -0.1, end: 0),
+            const SizedBox(height: 16),
+
+            // 2. User Balance Status Card
+            _buildBalanceCard(context, locale, userCoins, hasEnoughCoins).animate().fadeIn(delay: 100.ms),
+            const SizedBox(height: 16),
+
+            // 3. Prize Pool Card
+            _buildPrizePoolCard(context, locale).animate().fadeIn(delay: 200.ms),
+            const SizedBox(height: 16),
+
+            // 4. Room Rules & Draft Details
+            _buildRulesCard(context, locale).animate().fadeIn(delay: 300.ms),
+            const SizedBox(height: 32),
+
+            // 5. Join Game CTA
+            SizedBox(
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _isJoining ? null : () => _handleJoinGame(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryGreen,
+                  foregroundColor: AppTheme.surfaceObsidian,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 6,
+                ),
+                child: _isJoining
+                    ? const SizedBox(
+                        height: 24,
+                        width: 24,
+                        child: CircularProgressIndicator(color: AppTheme.surfaceObsidian, strokeWidth: 2.5),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.sports_soccer, size: 22),
+                          const SizedBox(width: 8),
+                          Text(
+                            locale.translate('JOIN GAME ROOM'),
+                            style: GoogleFonts.inter(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ).animate().fadeIn(delay: 400.ms).scale(),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatchHeader(BuildContext context, LocaleProvider locale) {
+    final match = widget.match;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceCharcoal,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: match.isLive ? AppTheme.primaryGreen.withValues(alpha: 0.5) : Colors.white12,
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: match.isLive ? AppTheme.primaryGreen.withValues(alpha: 0.15) : Colors.black26,
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          )
+        ],
+      ),
+      child: Column(
+        children: [
+          // Competition and Status Badge
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white10,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  match.competition.isNotEmpty ? match.competition : 'TOURNAMENT',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+              ),
+              if (match.isLive)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorRed.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppTheme.errorRed,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${locale.translate('LIVE')} ${match.liveMinute}\'',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.textWhite,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    const Icon(Icons.schedule, color: AppTheme.textMuted, size: 14),
+                    const SizedBox(width: 4),
+                    Text(
+                      _formatMatchTime(match.matchTime),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: AppTheme.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Team Clashes
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Home Team
+              Expanded(
+                child: Column(
+                  children: [
+                    ClubBadge(teamName: match.homeTeam, logoUrl: match.homeLogo, radius: 32, showGlow: true),
+                    const SizedBox(height: 10),
+                    Text(
+                      match.homeTeam,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textWhite,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Score / VS
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: match.isLive
+                    ? Column(
+                        children: [
+                          Text(
+                            '${match.homeScore} - ${match.awayScore}',
+                            style: GoogleFonts.oswald(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w900,
+                              color: AppTheme.primaryGreen,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                          Text(
+                            locale.translate('LIVE'),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textMuted,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.backgroundBlack,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Text(
+                          locale.translate('VS'),
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                      ),
+              ),
+
+              // Away Team
+              Expanded(
+                child: Column(
+                  children: [
+                    ClubBadge(teamName: match.awayTeam, logoUrl: match.awayLogo, radius: 32, showGlow: true),
+                    const SizedBox(height: 10),
+                    Text(
+                      match.awayTeam,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textWhite,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBalanceCard(BuildContext context, LocaleProvider locale, int coins, bool hasEnough) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceCharcoal,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: hasEnough ? AppTheme.goldAccent.withValues(alpha: 0.3) : AppTheme.errorRed.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.monetization_on, color: AppTheme.goldAccent, size: 28),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    locale.translate('YOUR BALANCE'),
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: AppTheme.textMuted,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$coins ${locale.translate('COINS')}',
+                    style: GoogleFonts.oswald(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: hasEnough ? AppTheme.goldAccent : AppTheme.errorRed,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (!hasEnough)
+            ElevatedButton.icon(
+              onPressed: () => _simulateAdAndReward(context),
+              icon: const Icon(Icons.play_circle_filled, size: 16, color: AppTheme.surfaceObsidian),
+              label: Text(
+                '+500',
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.goldAccent,
+                foregroundColor: AppTheme.surfaceObsidian,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryGreen.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '✓ Ready',
+                style: GoogleFonts.inter(
+                  color: AppTheme.primaryGreen,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrizePoolCard(BuildContext context, LocaleProvider locale) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceCharcoal,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.emoji_events, color: AppTheme.goldAccent, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                locale.translate('PRIZE POOL'),
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textWhite,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildPrizeRow('🥇 ${locale.translate('1st Place')}', '+1000 Coins & +3 RP', AppTheme.goldAccent),
+          const Divider(color: Colors.white10, height: 16),
+          _buildPrizeRow('🥈 ${locale.translate('2nd Place')}', '+500 Coins & +1 RP', const Color(0xFFC0C0C0)),
+          const Divider(color: Colors.white10, height: 16),
+          _buildPrizeRow('🥉 ${locale.translate('3rd & 4th Place')}', '0 Coins', AppTheme.textMuted),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrizeRow(String label, String reward, Color color) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.textWhite,
+          ),
+        ),
+        Text(
+          reward,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRulesCard(BuildContext context, LocaleProvider locale) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceCharcoal,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.info_outline, color: AppTheme.primaryGreen, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                locale.translate('RULES & DRAFT'),
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textWhite,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildRuleItem(Icons.group, locale.translate('Snake Draft (4 Players)')),
+          const SizedBox(height: 10),
+          _buildRuleItem(Icons.timer, locale.translate('30 Seconds Per Turn')),
+          const SizedBox(height: 10),
+          _buildRuleItem(Icons.monetization_on, locale.translate('Entry: 500 Coins')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRuleItem(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppTheme.textMuted),
+        const SizedBox(width: 10),
+        Text(
+          text,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: AppTheme.textMuted,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
 
   Future<void> _handleJoinGame(BuildContext context) async {
     final appState = context.read<AppStateProvider>();
-    
-    // Always refresh profile before checking balance to avoid stale data
     await appState.fetchUserProfile();
-    
+
     if (appState.currentUser == null || appState.currentUser!.coins < 500) {
       _showOutOfCoinsDialog(context);
       return;
@@ -147,7 +528,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
 
     try {
       final apiService = ApiService();
-      
+
       // Check if we already joined an active game or if an open room exists
       final gamesRes = await apiService.get('/games');
       final games = gamesRes['data'] as List? ?? [];
@@ -264,8 +645,10 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${context.read<LocaleProvider>().translate('Failed to join game:')} $e'), backgroundColor: AppTheme.errorRed),
+        AppFeedback.showError(
+          context,
+          e,
+          fallbackMessage: 'Failed to join game:',
         );
       }
     } finally {
@@ -288,60 +671,55 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           title: Text(locale.translate('Out of Coins'), style: const TextStyle(color: AppTheme.textWhite, fontWeight: FontWeight.bold)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.videocam, size: 48, color: AppTheme.goldAccent),
-            const SizedBox(height: 16),
-            Text(
-              locale.translate('Watch a short video and get 500 Coins to play your next game.'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.textMuted),
+            children: [
+              const Icon(Icons.videocam, size: 48, color: AppTheme.goldAccent),
+              const SizedBox(height: 16),
+              Text(
+                locale.translate('Watch a short video and get 500 Coins to play your next game.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: 16),
+              Text(locale.translate('500 COINS REWARD'), style: const TextStyle(color: AppTheme.goldAccent, fontWeight: FontWeight.bold, fontSize: 18)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(locale.translate('Maybe Later'), style: const TextStyle(color: AppTheme.textMuted)),
             ),
-            const SizedBox(height: 16),
-            const SizedBox(height: 16),
-            Text(locale.translate('500 COINS REWARD'), style: const TextStyle(color: AppTheme.goldAccent, fontWeight: FontWeight.bold, fontSize: 18)),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.goldAccent,
+                foregroundColor: AppTheme.surfaceObsidian,
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _simulateAdAndReward(context);
+              },
+              child: Text(locale.translate('WATCH 30s AD')),
+            ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(locale.translate('Maybe Later'), style: const TextStyle(color: AppTheme.textMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              // Simulate ad viewing
-              Navigator.pop(ctx);
-              _simulateAdAndReward(context);
-            },
-            child: Text(locale.translate('WATCH 30s AD')),
-          ),
-        ],
-      );
+        );
       },
     );
   }
 
   void _simulateAdAndReward(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.read<LocaleProvider>().translate('Watching ad...')), duration: const Duration(seconds: 2)),
-    );
+    AppFeedback.showInfo(context, 'Watching ad...');
     Future.delayed(const Duration(seconds: 2), () async {
-      if (context.mounted) {
-        try {
-          await context.read<WalletProvider>().addRewardCoins(500);
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(context.read<LocaleProvider>().translate('+500 Coins added! You can now join the game.')), backgroundColor: AppTheme.primaryGreenDark),
-            );
-          }
-        } catch (e) {
-          if (context.mounted) {
-             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('${context.read<LocaleProvider>().translate('Failed to claim reward:')} $e'), backgroundColor: AppTheme.errorRed),
-            );
-          }
+      if (!context.mounted) return;
+      final success = await context.read<WalletProvider>().addRewardCoins(500);
+      if (!context.mounted) return;
+      if (success) {
+        await context.read<AppStateProvider>().fetchUserProfile();
+        if (context.mounted) {
+          AppFeedback.showSuccess(context, '+500 Coins added! You can now join the game.');
         }
+      } else {
+        final err = context.read<WalletProvider>().errorMessage;
+        AppFeedback.showError(context, err, fallbackMessage: 'Failed to claim reward:');
       }
     });
   }
 }
-

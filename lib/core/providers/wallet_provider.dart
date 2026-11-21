@@ -52,15 +52,21 @@ class WalletProvider with ChangeNotifier {
       _transactions = (response['data'] as List)
           .map((t) => Transaction.fromJson(t))
           .toList();
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceAll('Exception: ', '').trim();
     }
 
     _isLoading = false;
     notifyListeners();
   }
 
-  Future<void> addRewardCoins(int amount) async {
+  Future<bool> addRewardCoins(int amount) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
     try {
       final response = await _apiService.post('/wallet/reward', {});
       // Use the backend's authoritative balance for immediate UI update
@@ -71,9 +77,19 @@ class WalletProvider with ChangeNotifier {
       // Refresh transactions and user profile to fully sync with backend
       await fetchTransactions();
       await _appStateProvider.fetchUserProfile();
-    } catch (e) {
-      _errorMessage = e.toString();
+      _isLoading = false;
       notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _errorMessage = e.toString().replaceAll('Exception: ', '').trim();
+      _isLoading = false;
+      notifyListeners();
+      return false;
     }
   }
 }
