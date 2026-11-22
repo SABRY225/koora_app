@@ -26,9 +26,9 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
-  // Use 10.0.2.2 for Android Emulator, localhost for iOS Simulator/Windows/Web
-  static const String baseUrl = 'https://koora.intelakah.com/api/v1';
-  static const String socketUrl = 'https://koora.intelakah.com';
+  // Local Wi-Fi server (14 matches synced & live)
+  static const String baseUrl = 'http://192.168.1.14:3000/api/v1';
+  static const String socketUrl = 'http://192.168.1.14:3000';
 
   static String resolveUrl(String url) {
     if (url.startsWith('http://') || url.startsWith('https://')) {
