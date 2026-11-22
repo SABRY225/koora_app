@@ -65,14 +65,39 @@ class DraftProvider with ChangeNotifier {
     if (_myParticipantId == null) return [];
     return _selections
         .where((s) => s['participantId'] == _myParticipantId)
-        .map<md.FootballPlayer>((s) => md.FootballPlayer(
-              id: s['playerId']?.toString() ?? '',
-              name: s['playerName'] ?? '',
-              position: parsePosition(s['playerPosition']),
-              teamName: 'Team',
-              teamLogo: s['photoUrl'] ?? 'T',
-              points: (s['avgPoints'] is num) ? (s['avgPoints'] as num).toDouble() : 0.0,
-            ))
+        .map<md.FootballPlayer>((s) {
+          final pId = s['playerId']?.toString() ?? '';
+          // Check if full player stats are already loaded in available players
+          final matched = _availablePlayers.where((p) => p.id == pId);
+          if (matched.isNotEmpty) {
+            return matched.first;
+          }
+          final avg = (s['avgPoints'] is num) ? (s['avgPoints'] as num).toDouble() : 50.0;
+          final pos = parsePosition(s['playerPosition']);
+          final isAttacker = pos == md.PlayerPosition.attack;
+          final isMidfielder = pos == md.PlayerPosition.midfield;
+          final isDefender = pos == md.PlayerPosition.defense;
+          final isGK = pos == md.PlayerPosition.goalkeeper;
+
+          return md.FootballPlayer(
+            id: pId,
+            name: s['playerName'] ?? '',
+            position: pos,
+            teamName: s['teamName'] ?? 'Club',
+            teamLogo: s['photoUrl'] ?? 'https://media.api-sports.io/football/players/default.png',
+            points: avg,
+            rating: (70 + (avg / 100) * 25).round().clamp(72, 96),
+            goals: isAttacker ? (avg * 0.25).round().clamp(1, 40) : (avg * 0.1).round(),
+            assists: isAttacker ? (avg * 0.12).round() : isMidfielder ? (avg * 0.22).round().clamp(1, 30) : (avg * 0.05).round(),
+            passes: isMidfielder ? (avg * 16).round() : isDefender ? (avg * 12).round() : (avg * 8).round(),
+            tackles: isDefender ? (avg * 0.9).round().clamp(2, 50) : (avg * 0.5).round(),
+            cleanSheet: (isDefender || isGK) ? (avg * 0.18).round().clamp(1, 20) : 0,
+            saves: isGK ? (avg * 1.4).round().clamp(3, 80) : 0,
+            bigChances: isAttacker ? (avg * 0.2).round() : (avg * 0.15).round(),
+            yellowCards: (avg * 0.04).round().clamp(1, 10),
+            redCards: avg > 70 ? 0 : 1,
+          );
+        })
         .toList();
   }
 
