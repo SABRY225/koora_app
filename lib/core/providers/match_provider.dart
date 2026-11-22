@@ -26,7 +26,6 @@ class MatchProvider with ChangeNotifier {
       // Fetch all matches since the backend uses SCHEDULED/LIVE/FT etc.
       final allRes = await _apiService.get('/matches');
       final allData = (allRes['data'] as List?)?.map((m) => _parseMatch(m)).toList() ?? [];
-      
       _allMatches = allData;
       _liveMatches = allData.where((m) => m.isLive).toList();
       _upcomingMatches = allData.where((m) => 
