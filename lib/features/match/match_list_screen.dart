@@ -32,7 +32,14 @@ class _MatchListScreenState extends State<MatchListScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<MatchProvider>().fetchHomeMatches();
+      context.read<MatchProvider>().startPolling();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<MatchProvider>().stopPolling();
+    super.dispose();
   }
 
   String _formatMatchTime(String rawTime) {

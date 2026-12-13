@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../network/api_service.dart';
 import '../models/models.dart';
@@ -6,6 +7,7 @@ class MatchProvider with ChangeNotifier {
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
   String? _errorMessage;
+  Timer? _pollingTimer;
 
   List<Match> _liveMatches = [];
   List<Match> _upcomingMatches = [];
@@ -17,13 +19,35 @@ class MatchProvider with ChangeNotifier {
   List<Match> get upcomingMatches => _upcomingMatches;
   List<Match> get allMatches => _allMatches;
 
-  Future<void> fetchHomeMatches() async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
+  /// Starts polling match updates every [interval] (defaults to 10 seconds)
+  void startPolling({Duration interval = const Duration(seconds: 10)}) {
+    _pollingTimer?.cancel();
+    _pollingTimer = Timer.periodic(interval, (_) {
+      fetchHomeMatches(silent: true);
+    });
+  }
+
+  /// Stops background polling
+  void stopPolling() {
+    _pollingTimer?.cancel();
+    _pollingTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _pollingTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> fetchHomeMatches({bool silent = false}) async {
+    if (!silent) {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+    }
 
     try {
-      // Fetch all matches since the backend uses SCHEDULED/LIVE/FT etc.
+      // Fetch all matches since the backend uses SCHEDULED/LIVE/HALFTIME/FT etc.
       final allRes = await _apiService.get('/matches');
       final allData = (allRes['data'] as List?)?.map((m) => _parseMatch(m)).toList() ?? [];
       _allMatches = allData;
@@ -36,7 +60,9 @@ class MatchProvider with ChangeNotifier {
       debugPrint('MatchProvider error: $e');
     }
 
-    _isLoading = false;
+    if (!silent) {
+      _isLoading = false;
+    }
     notifyListeners();
   }
 
@@ -44,6 +70,7 @@ class MatchProvider with ChangeNotifier {
     final comp = data['competition'] ?? {};
     final home = data['homeTeam'] ?? {};
     final away = data['awayTeam'] ?? {};
+    final status = (data['status'] ?? 'SCHEDULED').toString().toUpperCase();
 
     return Match(
       id: data['id']?.toString() ?? '',
@@ -56,12 +83,11 @@ class MatchProvider with ChangeNotifier {
       awayTeam: away['name'] ?? data['awayTeamName'] ?? 'Away',
       awayLogo: away['logoUrl'] ?? data['awayTeamLogo'] ?? 'https://via.placeholder.com/150',
       matchTime: data['startTime'] ?? data['fixtureDate'] ?? '',
-      isLive: data['status'] == 'LIVE' || data['status'] == 'IN_PLAY' || data['status'] == '1H' || data['status'] == '2H',
+      isLive: status == 'LIVE' || status == 'IN_PLAY' || status == '1H' || status == '2H' || status == 'HALFTIME' || status == 'HT',
       homeScore: data['homeScore'] ?? 0,
       awayScore: data['awayScore'] ?? 0,
       liveMinute: data['elapsed']?.toString() ?? '',
-      status: data['status'] ?? 'SCHEDULED',
+      status: status,
     );
   }
 }
-

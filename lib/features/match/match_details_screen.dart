@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,13 +26,60 @@ class MatchDetailsScreen extends StatefulWidget {
 
 class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   bool _isJoining = false;
+  late md.Match _currentMatch;
+  Timer? _detailPollingTimer;
 
   @override
   void initState() {
     super.initState();
+    _currentMatch = widget.match;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AppStateProvider>().fetchUserProfile();
+      _fetchLatestMatch();
     });
+    // Auto-refresh match live score and time every 10 seconds
+    _detailPollingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _fetchLatestMatch();
+    });
+  }
+
+  @override
+  void dispose() {
+    _detailPollingTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetchLatestMatch() async {
+    try {
+      final res = await ApiService().get('/matches/${widget.match.id}');
+      if (res['data'] != null && mounted) {
+        final data = res['data'];
+        final comp = data['competition'] ?? {};
+        final home = data['homeTeam'] ?? {};
+        final away = data['awayTeam'] ?? {};
+        final status = (data['status'] ?? 'SCHEDULED').toString().toUpperCase();
+
+        setState(() {
+          _currentMatch = md.Match(
+            id: data['id']?.toString() ?? widget.match.id,
+            competitionId: data['competitionId']?.toString() ?? widget.match.competitionId,
+            competition: comp['name'] ?? widget.match.competition,
+            homeTeamId: data['homeTeamId']?.toString() ?? widget.match.homeTeamId,
+            homeTeam: home['name'] ?? widget.match.homeTeam,
+            homeLogo: home['logoUrl'] ?? widget.match.homeLogo,
+            awayTeamId: data['awayTeamId']?.toString() ?? widget.match.awayTeamId,
+            awayTeam: away['name'] ?? widget.match.awayTeam,
+            awayLogo: away['logoUrl'] ?? widget.match.awayLogo,
+            matchTime: data['startTime'] ?? widget.match.matchTime,
+            isLive: status == 'LIVE' || status == 'IN_PLAY' || status == '1H' || status == '2H' || status == 'HALFTIME' || status == 'HT',
+            homeScore: data['homeScore'] ?? 0,
+            awayScore: data['awayScore'] ?? 0,
+            liveMinute: data['elapsed']?.toString() ?? '',
+            status: status,
+          );
+        });
+      }
+    } catch (_) {}
   }
 
   String _formatMatchTime(String rawTime) {
@@ -135,7 +183,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   }
 
   Widget _buildMatchHeader(BuildContext context, LocaleProvider locale) {
-    final match = widget.match;
+    final match = _currentMatch;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(

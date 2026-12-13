@@ -49,7 +49,9 @@ class ApiService {
     };
   }
 
-  Future<dynamic> _executeRequest(Future<http.Response> Function() requestFn) async {
+  Future<dynamic> _executeRequest(
+    Future<http.Response> Function() requestFn,
+  ) async {
     try {
       final response = await requestFn().timeout(const Duration(seconds: 25));
       return _handleResponse(response);
@@ -92,21 +94,17 @@ class ApiService {
   Future<dynamic> post(String endpoint, Map<String, dynamic> data) async {
     final url = Uri.parse('$baseUrl$endpoint');
     final headers = await _getHeaders();
-    return _executeRequest(() => http.post(
-      url,
-      headers: headers,
-      body: jsonEncode(data),
-    ));
+    return _executeRequest(
+      () => http.post(url, headers: headers, body: jsonEncode(data)),
+    );
   }
 
   Future<dynamic> put(String endpoint, Map<String, dynamic> data) async {
     final url = Uri.parse('$baseUrl$endpoint');
     final headers = await _getHeaders();
-    return _executeRequest(() => http.put(
-      url,
-      headers: headers,
-      body: jsonEncode(data),
-    ));
+    return _executeRequest(
+      () => http.put(url, headers: headers, body: jsonEncode(data)),
+    );
   }
 
   Future<dynamic> delete(String endpoint) async {
@@ -131,17 +129,17 @@ class ApiService {
     }
 
     if (filePath != null) {
-      request.files.add(await http.MultipartFile.fromPath(
-        fieldName,
-        filePath,
-        filename: filename,
-      ));
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          fieldName,
+          filePath,
+          filename: filename,
+        ),
+      );
     } else if (fileBytes != null && filename != null) {
-      request.files.add(http.MultipartFile.fromBytes(
-        fieldName,
-        fileBytes,
-        filename: filename,
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(fieldName, fileBytes, filename: filename),
+      );
     } else {
       throw ApiException(
         message: 'Either fileBytes or filePath must be provided',
@@ -151,7 +149,9 @@ class ApiService {
     }
 
     try {
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 120));
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 120),
+      );
       final response = await http.Response.fromStream(streamedResponse);
       return _handleResponse(response);
     } on ApiException {
@@ -164,7 +164,8 @@ class ApiService {
       );
     } on TimeoutException {
       throw ApiException(
-        message: 'Upload timed out. Please try with a smaller file or faster network.',
+        message:
+            'Upload timed out. Please try with a smaller file or faster network.',
         code: 'TIMEOUT',
         statusCode: 408,
       );
@@ -198,7 +199,8 @@ class ApiService {
 
     if (decoded is Map<String, dynamic>) {
       // 1. Check root message
-      if (decoded['message'] is String && (decoded['message'] as String).trim().isNotEmpty) {
+      if (decoded['message'] is String &&
+          (decoded['message'] as String).trim().isNotEmpty) {
         message = decoded['message'];
       }
 
@@ -207,7 +209,8 @@ class ApiService {
       if (errorField is Map<String, dynamic>) {
         code = errorField['code']?.toString();
         details = errorField['details'];
-        if (errorField['message'] is String && (errorField['message'] as String).trim().isNotEmpty) {
+        if (errorField['message'] is String &&
+            (errorField['message'] as String).trim().isNotEmpty) {
           message = errorField['message'];
         }
       } else if (errorField is String && errorField.trim().isNotEmpty) {

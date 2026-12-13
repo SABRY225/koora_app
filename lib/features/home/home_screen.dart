@@ -29,7 +29,14 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshData();
+      context.read<MatchProvider>().startPolling();
     });
+  }
+
+  @override
+  void dispose() {
+    context.read<MatchProvider>().stopPolling();
+    super.dispose();
   }
 
   Future<void> _refreshData() async {
